@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
@@ -13,9 +14,9 @@
 
     <application
         android:allowBackup="false"
-        android:banner="@drawable/banner"
-        android:icon="@drawable/banner"
-        android:label="اختبار الطبقة"
+        android:banner="@drawable/hk_banner"
+        android:icon="@drawable/hk_icon"
+        android:label="حكيها"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <activity
