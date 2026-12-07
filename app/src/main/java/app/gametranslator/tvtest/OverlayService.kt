@@ -68,13 +68,13 @@ class OverlayService : Service() {
     }
 
     private fun startAsForeground() {
-        val channelId = "overlay_test"
+        val channelId = "hakeeha_translation"
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(channelId, "Overlay test", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(channelId, "حكيها | الترجمة", NotificationManager.IMPORTANCE_LOW)
         )
         val notification = Notification.Builder(this, channelId)
-            .setContentTitle("حكيها: طبقة الترجمة تعمل")
+            .setContentTitle("حكيها | الترجمة قيد التشغيل")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .build()
         startForeground(1, notification)
