@@ -5,8 +5,8 @@ import android.graphics.Color
 /** هوية التطبيق: لتغيير الألوان عدّل القيم هنا فقط. */
 object Brand {
     const val NAME = "حكيها"
-    const val TAGLINE = "ترجمة ألعابك فوق الشاشة"
-    const val VERSION = "0.6"
+    const val TAGLINE = "العب بالعربية .. بلا حواجز"
+    const val VERSION = "0.7"
 
     val BG_TOP: Int = Color.parseColor("#0D0F16")
     val BG_BOTTOM: Int = Color.parseColor("#1B1346")

@@ -44,6 +44,7 @@ class OverlayService : Service() {
 
         @Volatile
         var running = false
+        @Volatile var lastPhone = 0L
     }
 
     private var windowManager: WindowManager? = null
@@ -260,7 +261,7 @@ class OverlayService : Service() {
             }
 
             val token = getSharedPreferences("hakeeha", MODE_PRIVATE).getString("pair_token", "") ?: ""
-            if (method == "POST" && token.isNotEmpty() && authorization != "Bearer $token") {
+            if (method == "POST" && (path == "/pair" || path == "/heartbeat" || !getSharedPreferences("hakeeha", MODE_PRIVATE).getString("paired_name", "").isNullOrEmpty()) && (token.isEmpty() || authorization != "Bearer $token")) {
                 respond(socket, 403, "pairing required")
                 return
             }
@@ -284,6 +285,20 @@ class OverlayService : Service() {
             when {
                 method == "OPTIONS" -> respond(socket, 200, "")
                 method == "GET" && path == "/ping" -> respond(socket, 200, "ok")
+                method == "POST" && path == "/pair" -> {
+                    val name = JSONObject(body).optString("name").trim().take(60)
+                    if (!getSharedPreferences("hakeeha", MODE_PRIVATE).getString("paired_name", "").isNullOrEmpty()) respond(socket, 409, "already paired")
+                    else if (name.isBlank()) respond(socket, 400, "name required")
+                    else {
+                        getSharedPreferences("hakeeha", MODE_PRIVATE).edit().putString("paired_name", name).apply()
+                        lastPhone = android.os.SystemClock.elapsedRealtime()
+                        respond(socket, 200, "paired")
+                    }
+                }
+                method == "POST" && path == "/heartbeat" -> {
+                    if (getSharedPreferences("hakeeha", MODE_PRIVATE).getString("paired_name", "").isNullOrEmpty()) respond(socket, 403, "not paired")
+                    else { lastPhone = android.os.SystemClock.elapsedRealtime(); respond(socket, 200, "ok") }
+                }
                 method == "POST" && path == "/overlay" -> {
                     handleOverlay(body)
                     respond(socket, 200, "ok")
@@ -333,6 +348,7 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         running = false
+        lastPhone = 0L
         handler.removeCallbacksAndMessages(null)
         try {
             serverSocket?.close()
