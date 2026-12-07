@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(36), dp(18), dp(36), dp(18))
+            setPadding(dp(48), dp(24), dp(48), dp(24))
         }
         root.addView(
             content,
@@ -100,56 +100,30 @@ class MainActivity : Activity() {
             setImageResource(R.drawable.hk_icon)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        col.addView(logo, LinearLayout.LayoutParams(dp(120), dp(120)))
-        logo.alpha = 0f
-        logo.scaleX = 0.85f
-        logo.scaleY = 0.85f
-        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(650).start()
+        col.addView(logo, LinearLayout.LayoutParams(dp(150), dp(150)))
+        logo.alpha = 0f; logo.scaleX = 0.85f; logo.scaleY = 0.85f
+        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(850).start()
 
         col.addView(TextView(this).apply {
             text = Brand.NAME
-            textSize = 40f
+            textSize = 44f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Brand.TEXT)
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, 0)
         })
         col.addView(TextView(this).apply {
-            text = "العب بلغتك، بلا حواجز"
+            text = Brand.TAGLINE
             textSize = 18f
             setTextColor(Brand.MUTED)
             gravity = Gravity.CENTER
         })
         col.addView(TextView(this).apply {
-            text = "الإصدار " + (packageManager.getPackageInfo(packageName, 0).versionName ?: Brand.VERSION)
+            text = "النسخة " + Brand.VERSION
             textSize = 14f
             setTextColor(Brand.MUTED)
             gravity = Gravity.CENTER
             setPadding(0, dp(16), 0, 0)
-        })
-        val guide = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            background = GradientDrawable().apply {
-                cornerRadius = dpF(16)
-                setColor(Brand.PANEL)
-                setStroke(dp(1), Brand.PANEL_BORDER)
-            }
-        }
-        val steps = listOf("كيف تبدأ؟", "١  فعّل صلاحية الظهور فوق التطبيقات", "٢  شغّل الترجمة واتصل من جهازك", "٣  ارجع إلى مدخل HDMI واستمتع باللعب")
-        for ((i, step) in steps.withIndex()) {
-            guide.addView(TextView(this).apply {
-                text = step
-                textSize = if (i == 0) 16f else 13f
-                setTextColor(if (i == 0) Brand.ACCENT else Brand.TEXT)
-                setPadding(0, dp(3), 0, dp(3))
-                if (i == 0) typeface = Typeface.DEFAULT_BOLD
-            })
-        }
-        col.addView(guide, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(14)
-            marginStart = dp(8)
-            marginEnd = dp(8)
         })
         return col
     }
@@ -169,7 +143,7 @@ class MainActivity : Activity() {
                 setColor(Brand.PANEL)
                 setStroke(dp(2), Brand.PANEL_BORDER)
             }
-            setPadding(dp(22), dp(16), dp(22), dp(16))
+            setPadding(dp(28), dp(24), dp(28), dp(24))
         }
 
         val topRow = LinearLayout(this).apply {
@@ -219,13 +193,6 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         )
-        card.addView(TextView(this).apply {
-            text = "مركز التحكم"
-            textSize = 26f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Brand.TEXT)
-            setPadding(0, 0, 0, dp(10))
-        })
         card.addView(topRow)
 
         val chips = LinearLayout(this).apply {
@@ -249,12 +216,16 @@ class MainActivity : Activity() {
             ).apply { topMargin = dp(14) }
         )
 
-        permButton = brandButton("تفعيل صلاحية الظهور فوق التطبيقات", false) { openOverlaySettings() }
-        startButton = brandButton("تشغيل الترجمة", true) { startLayer() }
-        stopButton = brandButton("إيقاف الترجمة", false) { stopLayer() }
+        permButton = brandButton("السماح بالرسم فوق التطبيقات", false) { openOverlaySettings() }
+        startButton = brandButton("تشغيل الطبقة", true) { startLayer() }
+        stopButton = brandButton("إيقاف الطبقة", false) { stopLayer() }
         card.addView(permButton)
         card.addView(startButton)
         card.addView(stopButton)
+        card.addView(brandButton("اختبار الاتصال", false) { diagnose() })
+        card.addView(brandButton("دليل التشغيل", false) { showGuide() })
+        card.addView(brandButton("حماية الربط", false) { pairingSettings() })
+        card.addView(brandButton("إرسال بلاغ", false) { reportProblem() })
 
         col.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
@@ -272,6 +243,93 @@ class MainActivity : Activity() {
             setPadding(dp(8), dp(8), dp(8), 0)
         })
         return col
+    }
+
+    private fun showGuide() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("ابدأ اللعب مع حكيها")
+            .setMessage("١. وصل الجوال والتلفزيون والبلايستيشن بنفس الشبكة.\n٢. امنح حكيها إذن الظهور فوق التطبيقات ثم شغل الطبقة.\n٣. اربط الجوال بعنوان التلفزيون أو رمز QR عند دعم الربط في الجوال.\n٤. شغل Remote Play من الجهاز الوسيط ثم افتح مدخل HDMI.\n٥. يمكن تجربة الربط بحساب بلايستيشن احتياطي واللعب بالحساب الرئيسي؛ تحقق من استمرار الجلسة قبل الاعتماد عليه.\n٦. إذا لم تظهر الترجمة، افتح اختبار الاتصال.")
+            .setPositiveButton("فهمت", null).show()
+    }
+
+    private fun diagnose() {
+        val ip = localIp()
+        val permission = Settings.canDrawOverlays(this)
+        if (!permission || !OverlayService.running) {
+            android.app.AlertDialog.Builder(this).setTitle("نتيجة الفحص")
+                .setMessage("الشبكة: " + (ip ?: "غير متصلة") + "\nصلاحية الطبقة: " + permission + "\nالخدمة: " + OverlayService.running + "\nشغل الطبقة أولاً.")
+                .setPositiveButton("حسناً", null).show()
+            return
+        }
+        Thread {
+            val result = try {
+                java.net.Socket().use { socket ->
+                    socket.connect(java.net.InetSocketAddress("127.0.0.1", OverlayService.PORT), 1500)
+                    socket.soTimeout = 1500
+                    socket.getOutputStream().write("GET /ping HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".toByteArray())
+                    socket.getInputStream().bufferedReader().readLine()?.contains("200") == true
+                }
+            } catch (_: Exception) { false }
+            runOnUiThread {
+                if (!isFinishing) android.app.AlertDialog.Builder(this).setTitle("نتيجة الفحص")
+                    .setMessage("عنوان التلفزيون: " + (ip ?: "غير متصل") + "\nإذن الطبقة: مفعّل\nاستقبال الطلبات محلياً: " + if (result) "يعمل" else "تعذر الاتصال")
+                    .setPositiveButton("حسناً", null).show()
+            }
+        }.start()
+    }
+
+    private fun pairingSettings() {
+        val prefs = getSharedPreferences("hakeeha", MODE_PRIVATE)
+        val current = prefs.getString("pair_token", "") ?: ""
+        android.app.AlertDialog.Builder(this).setTitle("حماية الربط")
+            .setMessage(if (current.isEmpty()) "وضع التوافق الحالي يسمح للكمبيوتر بالإرسال دون رمز. فعّل الحماية عند تحديث الجوال والجسر لدعم الرمز." else "الحماية مفعّلة. رمز الربط: $current")
+            .setPositiveButton("إنشاء رمز جديد") { _, _ ->
+                val token = java.util.UUID.randomUUID().toString()
+                prefs.edit().putString("pair_token", token).apply()
+                refresh()
+                pairingSettings()
+            }
+            .setNeutralButton("وضع التوافق") { _, _ -> prefs.edit().remove("pair_token").apply(); refresh() }
+            .setNegativeButton("إغلاق", null).show()
+    }
+
+    private fun reportProblem() {
+        val entry = android.widget.EditText(this).apply { hint = "اكتب وصف المشكلة"; minLines = 2 }
+        android.app.AlertDialog.Builder(this).setTitle("بلاغ دعم فني")
+            .setMessage("يمكن حفظ لقطة من واجهة حكيها فقط. لا يستطيع التطبيق التقاط صورة HDMI مباشرة من التلفزيون.")
+            .setView(entry)
+            .setPositiveButton("حفظ البلاغ واللقطة") { _, _ ->
+                try {
+                    val view = window.decorView
+                    val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                    val canvas = android.graphics.Canvas(bitmap)
+                    view.draw(canvas)
+                    val qrLocation = IntArray(2); val rootLocation = IntArray(2)
+                    qrBox.getLocationOnScreen(qrLocation); view.getLocationOnScreen(rootLocation)
+                    val x = (qrLocation[0] - rootLocation[0]).toFloat(); val y = (qrLocation[1] - rootLocation[1]).toFloat()
+                    canvas.drawRect(x, y, x + qrBox.width, y + qrBox.height, android.graphics.Paint().apply { color = Brand.PANEL })
+                    val folder = java.io.File(getExternalFilesDir(null) ?: filesDir, "reports").apply { mkdirs() }
+                    val id = System.currentTimeMillis().toString()
+                    val photo = java.io.File(folder, "$id.png")
+                    photo.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    bitmap.recycle()
+                    val details = "حكيها " + Brand.VERSION + "\nالجهاز: " + android.os.Build.MODEL + "\nAndroid: " + android.os.Build.VERSION.RELEASE + "\nالصلاحية: " + Settings.canDrawOverlays(this) + "\nالخدمة: " + OverlayService.running + "\nالمشكلة: " + entry.text.toString()
+                    java.io.File(folder, "$id.txt").writeText(details)
+                    android.app.AlertDialog.Builder(this).setTitle("تم حفظ البلاغ محلياً")
+                        .setMessage("رقم البلاغ: $id\nلم يتم رفعه إلى السيرفر بعد. يمكنك مشاركة التفاصيل واللقطة إذا توفر تطبيق مشاركة.")
+                        .setPositiveButton("مشاركة") { _, _ ->
+                            val uri = android.net.Uri.parse("content://" + packageName + ".reports/" + photo.name)
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "image/png"
+                                putExtra(Intent.EXTRA_TEXT, details)
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            try { startActivity(Intent.createChooser(intent, "مشاركة البلاغ")) }
+                            catch (_: Exception) { messageView.text = "البلاغ محفوظ، لا يوجد تطبيق مشاركة متاح." }
+                        }.setNegativeButton("إغلاق", null).show()
+                } catch (_: Exception) { messageView.text = "تعذر حفظ البلاغ." }
+            }.setNegativeButton("إلغاء", null).show()
     }
 
     private fun makeChip(): TextView {
@@ -319,7 +377,7 @@ class MainActivity : Activity() {
             setOnClickListener { onClick() }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(48)
+                dp(52)
             ).apply { topMargin = dp(10) }
         }
     }
@@ -370,7 +428,7 @@ class MainActivity : Activity() {
         addressView.text = ip ?: "غير متصل بالواي فاي"
 
         val qr = if (ip != null) {
-            makeQr("hakeeha://pair?ip=" + ip + "&port=" + OverlayService.PORT, 400)
+            makeQr("hakeeha://pair?ip=" + ip + "&port=" + OverlayService.PORT + (getSharedPreferences("hakeeha", MODE_PRIVATE).getString("pair_token", "")?.takeIf { it.isNotEmpty() }?.let { "&token=" + it } ?: ""), 400)
         } else {
             null
         }
@@ -425,7 +483,7 @@ class MainActivity : Activity() {
             refresh()
             return
         }
-        startForegroundService(Intent(this, OverlayService::class.java))
+        if (!OverlayService.running) startForegroundService(Intent(this, OverlayService::class.java))
         handler.postDelayed({ refresh() }, 500)
     }
 

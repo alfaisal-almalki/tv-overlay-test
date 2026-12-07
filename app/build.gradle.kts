@@ -11,12 +11,24 @@ android {
         applicationId = "app.gametranslator.tvtest"
         minSdk = 26
         // 33 عمداً: يتجنب شروط نوع الخدمة الأمامية في أندرويد 14 أثناء التجربة
-        targetSdk = 33
+        targetSdk = 34
         versionCode = 6
         versionName = "0.6"
     }
 
+    signingConfigs {
+        create("persistent") {
+            storeFile = rootProject.file("hakeeha-signing.p12")
+            storePassword = System.getenv("HAKEEHA_SIGNING_PASSWORD")
+            keyAlias = System.getenv("HAKEEHA_SIGNING_ALIAS")
+            keyPassword = System.getenv("HAKEEHA_SIGNING_PASSWORD")
+            storeType = "PKCS12"
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("persistent")
+        }
         release {
             isMinifyEnabled = false
         }

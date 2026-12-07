@@ -57,24 +57,25 @@ class OverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (running) return START_NOT_STICKY
         running = true
         startAsForeground()
         showOverlayHost()
         startServer()
-        showTestItems()
+        handler.postDelayed({ if (frame?.childCount == 0) showTestItems() }, 300L)
         // أمان: يتوقف تلقائياً بعد ساعة
         handler.postDelayed({ stopSelf() }, 60 * 60 * 1000L)
         return START_NOT_STICKY
     }
 
     private fun startAsForeground() {
-        val channelId = "hakeeha_translation"
+        val channelId = "overlay_test"
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(channelId, "حكيها | الترجمة", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(channelId, "Hakeeha translation", NotificationManager.IMPORTANCE_LOW)
         )
         val notification = Notification.Builder(this, channelId)
-            .setContentTitle("حكيها | الترجمة قيد التشغيل")
+            .setContentTitle("حكيها: طبقة الترجمة تعمل")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .build()
         startForeground(1, notification)
@@ -141,8 +142,8 @@ class OverlayService : Service() {
         for (item in items) {
             if (item.x.isNaN() || item.y.isNaN() || item.w.isNaN() || item.h.isNaN()) continue
             if (item.w <= 0 || item.h <= 0 || !item.x.isFinite() || !item.y.isFinite() || !item.w.isFinite() || !item.h.isFinite()) continue
-            val padX = maxOf(4, (item.h * sh * 0.18).toInt())
-            val padY = maxOf(3, (item.h * sh * 0.15).toInt())
+            val padX = maxOf(4, (item.h * sh * 0.28).toInt())
+            val padY = maxOf(3, (item.h * sh * 0.22).toInt())
             val left = ((item.x * sw).toInt() - padX).coerceIn(0, sw - 1)
             val top = ((item.y * sh).toInt() - padY).coerceIn(0, sh - 1)
             val right = ((item.x + item.w) * sw).toInt().plus(padX).coerceIn(left + 1, sw)
@@ -227,7 +228,7 @@ class OverlayService : Service() {
             "Content-Type: text/plain; charset=utf-8\r\n" +
             "Access-Control-Allow-Origin: *\r\n" +
             "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
-            "Access-Control-Allow-Headers: Content-Type\r\n" +
+            "Access-Control-Allow-Headers: Content-Type, Authorization\r\n" +
             "Content-Length: ${bytes.size}\r\n" +
             "Connection: close\r\n\r\n"
         val out = socket.getOutputStream()
@@ -247,16 +248,23 @@ class OverlayService : Service() {
             val path = parts[1].substringBefore("?")
 
             var contentLength = 0
+            var authorization = ""
             while (true) {
                 val line = readLine(input) ?: break
                 if (line.isEmpty()) break
                 val idx = line.indexOf(':')
+                if (idx > 0 && line.substring(0, idx).trim().equals("Authorization", ignoreCase = true)) authorization = line.substring(idx + 1).trim()
                 if (idx > 0 && line.substring(0, idx).trim().equals("content-length", ignoreCase = true)) {
                     contentLength = line.substring(idx + 1).trim().toIntOrNull() ?: 0
                 }
             }
 
-            if (contentLength > 1_000_000) {
+            val token = getSharedPreferences("hakeeha", MODE_PRIVATE).getString("pair_token", "") ?: ""
+            if (method == "POST" && token.isNotEmpty() && authorization != "Bearer $token") {
+                respond(socket, 403, "pairing required")
+                return
+            }
+            if (contentLength < 0 || contentLength > 1_000_000) {
                 respond(socket, 413, "too big")
                 return
             }
