@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.view.View
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -82,7 +84,10 @@ class OverlayService : Service() {
         if (frame != null) return
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         windowManager = wm
-        val host = FrameLayout(this)
+        val host = FrameLayout(this).apply {
+            alpha = 1f
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -94,6 +99,7 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         )
         try {
+            params.alpha = 1f
             wm.addView(host, params)
             frame = host
         } catch (e: Exception) {
@@ -129,28 +135,38 @@ class OverlayService : Service() {
         clearRunnable?.let { handler.removeCallbacks(it) }
 
         val dm = resources.displayMetrics
-        val sw = dm.widthPixels
-        val sh = dm.heightPixels
+        val sw = host.width.takeIf { it > 0 } ?: dm.widthPixels
+        val sh = host.height.takeIf { it > 0 } ?: dm.heightPixels
 
         for (item in items) {
             if (item.x.isNaN() || item.y.isNaN() || item.w.isNaN() || item.h.isNaN()) continue
-            val left = (item.x * sw).toInt().coerceIn(0, sw)
-            val top = (item.y * sh).toInt().coerceIn(0, sh)
-            val width = (item.w * sw).toInt().coerceAtLeast(20)
-            val height = (item.h * sh).toInt().coerceAtLeast(20)
+            if (item.w <= 0 || item.h <= 0 || !item.x.isFinite() || !item.y.isFinite() || !item.w.isFinite() || !item.h.isFinite()) continue
+            val padX = maxOf(4, (item.h * sh * 0.18).toInt())
+            val padY = maxOf(3, (item.h * sh * 0.15).toInt())
+            val left = ((item.x * sw).toInt() - padX).coerceIn(0, sw - 1)
+            val top = ((item.y * sh).toInt() - padY).coerceIn(0, sh - 1)
+            val right = ((item.x + item.w) * sw).toInt().plus(padX).coerceIn(left + 1, sw)
+            val bottom = ((item.y + item.h) * sh).toInt().plus(padY).coerceIn(top + 1, sh)
+            val width = right - left
+            val height = bottom - top
 
             val label = TextView(this).apply {
                 text = item.text
                 gravity = Gravity.CENTER
                 setTextColor(parseColor(item.fg, Color.WHITE))
-                setBackgroundColor(parseColor(item.bg, Color.DKGRAY))
-                setPadding(4, 2, 4, 2)
-                maxLines = 3
+                alpha = 1f
+                setBackgroundColor(parseColor(item.bg, Color.DKGRAY) or 0xFF000000.toInt())
+                setPadding(2, 0, 2, 0)
+                includeFontPadding = false
+                typeface = Typeface.DEFAULT_BOLD
+                textDirection = View.TEXT_DIRECTION_FIRST_STRONG_RTL
+                maxLines = 2
+                val maxPx = maxOf(8, (height * 0.86).toInt())
                 setAutoSizeTextTypeUniformWithConfiguration(
-                    10, 60, 1, TypedValue.COMPLEX_UNIT_SP
+                    minOf(8, maxPx - 1), maxPx, 1, TypedValue.COMPLEX_UNIT_PX
                 )
             }
-            val lp = FrameLayout.LayoutParams(width, height, Gravity.TOP or Gravity.START)
+            val lp = FrameLayout.LayoutParams(width, height, Gravity.TOP or Gravity.LEFT)
             lp.leftMargin = left
             lp.topMargin = top
             host.addView(label, lp)

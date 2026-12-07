@@ -12,8 +12,8 @@ android {
         minSdk = 26
         // 33 عمداً: يتجنب شروط نوع الخدمة الأمامية في أندرويد 14 أثناء التجربة
         targetSdk = 33
-        versionCode = 4
-        versionName = "0.4"
+        versionCode = 5
+        versionName = "0.5"
     }
 
     buildTypes {
