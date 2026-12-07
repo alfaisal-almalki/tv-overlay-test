@@ -14,20 +14,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Accept Android licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+      - uses: android-actions/setup-android@v3
 
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Restore persistent signing key
+        env:
+          SIGNING_KEY: ${{ secrets.HAKEEHA_SIGNING_KEY }}
+        run: |
+          test -n "$SIGNING_KEY"
+          printf '%s' "$SIGNING_KEY" | base64 --decode > hakeeha-signing.p12
+
+      - name: Build signed APK
+        env:
+          HAKEEHA_SIGNING_PASSWORD: ${{ secrets.HAKEEHA_SIGNING_PASSWORD }}
+        run: |
+          export HAKEEHA_SIGNING_ALIAS="$(keytool -list -v -storetype PKCS12 -keystore hakeeha-signing.p12 -storepass "$HAKEEHA_SIGNING_PASSWORD" -J-Duser.language=en | sed -n 's/^Alias name: //p' | head -1)"
+          test -n "$HAKEEHA_SIGNING_ALIAS"
+          gradle assembleDebug --no-daemon
 
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk tv-overlay-test.apk
@@ -36,6 +47,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Latest build
+          name: Hakeeha TV
           files: tv-overlay-test.apk
           overwrite_files: true
