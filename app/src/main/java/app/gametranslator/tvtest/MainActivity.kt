@@ -31,6 +31,7 @@ class MainActivity : Activity() {
 
     private lateinit var mobileChip: TextView
     private lateinit var greeting: TextView
+    private lateinit var subscriptionView: TextView
     private var onboardingStep = 0
     private lateinit var addressView: TextView
     private lateinit var qrBox: FrameLayout
@@ -202,7 +203,10 @@ class MainActivity : Activity() {
         )
         greeting = TextView(this).apply { textSize = 24f; setTextColor(Brand.TEXT); typeface = Typeface.DEFAULT_BOLD }
         card.addView(greeting, 0)
+        subscriptionView=TextView(this).apply { textSize=16f; setTextColor(Brand.ACCENT) }
+        card.addView(subscriptionView,1)
         card.addView(topRow)
+        card.addView(brandButton("عرض رمز الربط اليدوي", false) { showManualPin() })
         mobileChip = makeChip()
         card.addView(mobileChip)
 
@@ -289,11 +293,22 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun showManualPin() {
+        val prefs=getSharedPreferences("hakeeha", MODE_PRIVATE)
+        if (!prefs.getString("paired_name", "").isNullOrEmpty()) {
+            android.app.AlertDialog.Builder(this).setTitle("التلفزيون مرتبط").setMessage("ألغ الربط أولاً قبل إضافة جهاز جديد.").setPositiveButton("حسناً",null).show()
+            return
+        }
+        val pin = (100000 + java.security.SecureRandom().nextInt(900000)).toString()
+        prefs.edit().putString("pair_pin",pin).putLong("pair_pin_until",System.currentTimeMillis()+120000).putInt("pair_pin_tries",0).apply()
+        android.app.AlertDialog.Builder(this).setTitle("رمز الربط اليدوي").setMessage("عنوان التلفزيون: "+(localIp()?:"غير متصل")+"\nالرمز: "+pin+"\nصالح لمدة دقيقتين. شغّل الترجمة قبل الربط.").setPositiveButton("إغلاق",null).show()
+    }
+
     private fun pairingSettings() {
         android.app.AlertDialog.Builder(this).setTitle("إلغاء ربط الأجهزة")
             .setMessage("سيتم قطع اتصال الجوال وإصدار رمز QR جديد.")
             .setPositiveButton("إلغاء الربط") { _, _ ->
-                getSharedPreferences("hakeeha", MODE_PRIVATE).edit().remove("paired_name").putString("pair_token", java.util.UUID.randomUUID().toString()).apply()
+                getSharedPreferences("hakeeha", MODE_PRIVATE).edit().remove("paired_name").remove("pair_pin").putString("pair_token", java.util.UUID.randomUUID().toString()).apply()
                 OverlayService.lastPhone = 0L
                 refresh()
             }.setNegativeButton("رجوع", null).show()
@@ -309,6 +324,11 @@ class MainActivity : Activity() {
         val name = getSharedPreferences("hakeeha", MODE_PRIVATE).getString("paired_name", "") ?: ""
         val connected = OverlayService.running && android.os.SystemClock.elapsedRealtime() - OverlayService.lastPhone < 15000L && OverlayService.lastPhone > 0
         qrBox.visibility = if (name.isNotBlank() || localIp() == null) View.GONE else View.VISIBLE
+        val prefs=getSharedPreferences("hakeeha",MODE_PRIVATE)
+        val plan=when(prefs.getString("subscription_plan","free")) { "monthly" -> "شهري"; "annual" -> "سنوي"; else -> "مجاني" }
+        val expiry=prefs.getLong("subscription_expiry",0L)
+        val remaining=(expiry-System.currentTimeMillis()/1000L).coerceAtLeast(0L)
+        subscriptionView.text=if(name.isBlank()) "" else "الاشتراك: "+plan+" | "+if(expiry==0L) "بدون تاريخ انتهاء" else if(remaining==0L) "منتهي" else "${remaining/86400} يوم و ${remaining%86400/3600} ساعة"
         greeting.text = if (name.isBlank()) "مرحباً بك في حكيها" else "مرحباً يا $name"
         styleChip(mobileChip, if (connected) "الجوال متصل" else "الجوال غير متصل", if (connected) Brand.OK else Brand.PINK)
     }
@@ -338,13 +358,13 @@ class MainActivity : Activity() {
     private fun showOnboarding() {
         val titles = arrayOf("جهّز أجهزتك", "شغّل الترجمة", "اربط الجوال", "العب بالعربية")
         val descriptions = arrayOf("وصل التلفزيون والجوال والبلايستيشن على نفس شبكة الواي فاي.", "امنح حكيها صلاحية الظهور فوق التطبيقات، ثم اضغط تشغيل الترجمة.", "افتح حكيها في الجوال وامسح رمز QR ثم وافق على الربط.", "شغّل Remote Play ثم افتح HDMI. جرّب استخدام الحساب الاحتياطي وتحقق من استمرار جلسة اللعب بالحساب الرئيسي.")
-        val illustrations = intArrayOf(android.R.drawable.ic_menu_share, android.R.drawable.ic_menu_view, android.R.drawable.ic_menu_camera, android.R.drawable.ic_media_play)
+        val illustrations = intArrayOf(R.drawable.guide_network, R.drawable.guide_permission, R.drawable.guide_pair, R.drawable.guide_play)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             setPadding(dp(48), dp(24), dp(48), dp(24))
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Brand.BG_TOP, Brand.BG_BOTTOM))
         }
-        col.addView(ImageView(this).apply { setImageResource(illustrations[onboardingStep]); setColorFilter(Brand.ACCENT) }, LinearLayout.LayoutParams(dp(100), dp(100)))
+        col.addView(ImageView(this).apply { setImageResource(illustrations[onboardingStep]); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(300), dp(200)))
         col.addView(TextView(this).apply { text = titles[onboardingStep]; textSize = 34f; setTextColor(Brand.TEXT); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD })
         col.addView(TextView(this).apply { text = descriptions[onboardingStep]; textSize = 22f; setTextColor(Brand.MUTED); gravity = Gravity.CENTER; setPadding(0, dp(20), 0, dp(20)) })
         col.addView(TextView(this).apply { text = "${onboardingStep + 1} / 4"; textSize = 17f; gravity = Gravity.CENTER; setTextColor(Brand.ACCENT) })
