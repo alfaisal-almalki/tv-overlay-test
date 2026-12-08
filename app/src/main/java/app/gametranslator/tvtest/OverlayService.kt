@@ -136,6 +136,9 @@ class OverlayService : Service() {
         host.removeAllViews()
         clearRunnable?.let { handler.removeCallbacks(it) }
 
+        val prefs=getSharedPreferences("hakeeha",MODE_PRIVATE)
+        if (!prefs.getBoolean("translation_visible",true)) return
+        val cover=prefs.getFloat("cover",35f)/100f
         val dm = resources.displayMetrics
         val sw = host.width.takeIf { it > 0 } ?: dm.widthPixels
         val sh = host.height.takeIf { it > 0 } ?: dm.heightPixels
@@ -143,8 +146,8 @@ class OverlayService : Service() {
         for (item in items) {
             if (item.x.isNaN() || item.y.isNaN() || item.w.isNaN() || item.h.isNaN()) continue
             if (item.w <= 0 || item.h <= 0 || !item.x.isFinite() || !item.y.isFinite() || !item.w.isFinite() || !item.h.isFinite()) continue
-            val padX = maxOf(4, (item.h * sh * 0.28).toInt())
-            val padY = maxOf(3, (item.h * sh * 0.22).toInt())
+            val padX = maxOf(4, (item.h * sh * (0.10 + cover*0.55)).toInt())
+            val padY = maxOf(3, (item.h * sh * (0.08 + cover*0.40)).toInt())
             val left = ((item.x * sw).toInt() - padX).coerceIn(0, sw - 1)
             val top = ((item.y * sh).toInt() - padY).coerceIn(0, sh - 1)
             val right = ((item.x + item.w) * sw).toInt().plus(padX).coerceIn(left + 1, sw)
@@ -155,15 +158,15 @@ class OverlayService : Service() {
             val label = TextView(this).apply {
                 text = item.text
                 gravity = Gravity.CENTER
-                setTextColor(parseColor(item.fg, Color.WHITE))
+                setTextColor(prefs.getInt("text_color",parseColor(item.fg,Color.WHITE)))
                 alpha = 1f
-                setBackgroundColor(parseColor(item.bg, Color.DKGRAY) or 0xFF000000.toInt())
+                setBackgroundColor(prefs.getInt("background_color",parseColor(item.bg, Color.DKGRAY) or 0xFF000000.toInt()))
                 setPadding(2, 0, 2, 0)
                 includeFontPadding = false
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = when(prefs.getString("font_type","bold")) { "normal" -> Typeface.DEFAULT; "serif" -> Typeface.SERIF; else -> Typeface.DEFAULT_BOLD }
                 textDirection = View.TEXT_DIRECTION_FIRST_STRONG_RTL
                 maxLines = 2
-                val maxPx = maxOf(8, (height * 0.86).toInt())
+                val maxPx = maxOf(8, (height * 0.86 * (prefs.getFloat("font_size",26f)/26f)).toInt())
                 setAutoSizeTextTypeUniformWithConfiguration(
                     minOf(8, maxPx - 1), maxPx, 1, TypedValue.COMPLEX_UNIT_PX
                 )
@@ -261,7 +264,7 @@ class OverlayService : Service() {
             }
 
             val token = getSharedPreferences("hakeeha", MODE_PRIVATE).getString("pair_token", "") ?: ""
-            if (method == "POST" && (path == "/pair" || path == "/heartbeat" || !getSharedPreferences("hakeeha", MODE_PRIVATE).getString("paired_name", "").isNullOrEmpty()) && (token.isEmpty() || authorization != "Bearer $token")) {
+            if (method == "POST" && path != "/pair-pin" && (path == "/pair" || path == "/heartbeat" || path == "/settings" || !getSharedPreferences("hakeeha", MODE_PRIVATE).getString("paired_name", "").isNullOrEmpty()) && (token.isEmpty() || authorization != "Bearer $token")) {
                 respond(socket, 403, "pairing required")
                 return
             }
@@ -285,6 +288,24 @@ class OverlayService : Service() {
             when {
                 method == "OPTIONS" -> respond(socket, 200, "")
                 method == "GET" && path == "/ping" -> respond(socket, 200, "ok")
+                method == "POST" && path == "/pair-pin" -> {
+                    val prefs=getSharedPreferences("hakeeha",MODE_PRIVATE)
+                    val data=JSONObject(body)
+                    val name=data.optString("name").trim().take(60)
+                    synchronized(this) {
+                        val tries=prefs.getInt("pair_pin_tries",0)
+                        val pin=prefs.getString("pair_pin","") ?: ""
+                        val valid=pin.isNotEmpty() && tries<5 && prefs.getLong("pair_pin_until",0)>System.currentTimeMillis() && prefs.getString("paired_name","").isNullOrEmpty()
+                        if (!valid || pin!=data.optString("pin") || name.isEmpty()) {
+                            if(valid) prefs.edit().putInt("pair_pin_tries",tries+1).apply()
+                            respond(socket,403,"invalid or expired code")
+                        } else {
+                            prefs.edit().remove("pair_pin").putString("paired_name",name).apply()
+                            lastPhone=android.os.SystemClock.elapsedRealtime()
+                            respond(socket,200,JSONObject().put("token",token).toString())
+                        }
+                    }
+                }
                 method == "POST" && path == "/pair" -> {
                     val name = JSONObject(body).optString("name").trim().take(60)
                     if (!getSharedPreferences("hakeeha", MODE_PRIVATE).getString("paired_name", "").isNullOrEmpty()) respond(socket, 409, "already paired")
@@ -297,7 +318,20 @@ class OverlayService : Service() {
                 }
                 method == "POST" && path == "/heartbeat" -> {
                     if (getSharedPreferences("hakeeha", MODE_PRIVATE).getString("paired_name", "").isNullOrEmpty()) respond(socket, 403, "not paired")
-                    else { lastPhone = android.os.SystemClock.elapsedRealtime(); respond(socket, 200, "ok") }
+                    else { val info=if(body.isEmpty()) JSONObject() else JSONObject(body); val newName=info.optString("name").trim().take(60); if(info.has("plan")) getSharedPreferences("hakeeha",MODE_PRIVATE).edit().putString("subscription_plan",info.optString("plan","free").take(30)).putLong("subscription_expiry",info.optLong("expiry",0L)).apply(); if(newName.isNotBlank()) getSharedPreferences("hakeeha",MODE_PRIVATE).edit().putString("paired_name",newName).apply(); lastPhone = android.os.SystemClock.elapsedRealtime(); respond(socket, 200, "ok") }
+                }
+                method == "POST" && path == "/settings" -> {
+                    val data=JSONObject(body)
+                    val prefs=getSharedPreferences("hakeeha",MODE_PRIVATE)
+                    val edit=prefs.edit().putFloat("cover",data.optDouble("cover",35.0).coerceIn(0.0,100.0).toFloat())
+                        .putFloat("font_size",data.optDouble("font_size",26.0).coerceIn(14.0,36.0).toFloat())
+                        .putBoolean("translation_visible",data.optBoolean("visible",true))
+                        .putString("font_type",data.optString("font_type","bold"))
+                        .putInt("text_color",data.optLong("fg",4294967295L).toInt())
+                        .putInt("background_color",data.optLong("bg",4279703843L).toInt())
+                    edit.apply()
+                    handler.post { if(!prefs.getBoolean("translation_visible",true)) clearItems() else showTestItems() }
+                    respond(socket,200,"ok")
                 }
                 method == "POST" && path == "/overlay" -> {
                     handleOverlay(body)
