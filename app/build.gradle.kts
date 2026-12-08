@@ -12,8 +12,8 @@ android {
         minSdk = 26
         // 33 عمداً: يتجنب شروط نوع الخدمة الأمامية في أندرويد 14 أثناء التجربة
         targetSdk = 34
-        versionCode = 7
-        versionName = "0.7"
+        versionCode = 9
+        versionName = "0.9"
     }
 
     signingConfigs {
