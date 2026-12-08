@@ -6,7 +6,7 @@ import android.graphics.Color
 object Brand {
     const val NAME = "حكيها"
     const val TAGLINE = "العب بالعربية .. بلا حواجز"
-    const val VERSION = "0.7"
+    const val VERSION = "0.9"
 
     val BG_TOP: Int = Color.parseColor("#0D0F16")
     val BG_BOTTOM: Int = Color.parseColor("#1B1346")
